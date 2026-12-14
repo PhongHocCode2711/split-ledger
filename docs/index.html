@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Split group expenses in VND, see balances, and calculate who should pay whom.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>SplitLedger — Group expense planner</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to ledger</a>
+  <header class="header">
+    <div class="shell bar">
+      <a href="./" class="brand"><span class="logo" aria-hidden="true">↔</span>SplitLedger</a>
+      <div class="header-actions">
+        <span id="storage-status">Saved in this browser</span>
+        <a href="https://github.com/PhongHocCode2711/split-ledger" class="source">Source <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <header class="page-head">
+      <div>
+        <p class="group-label">Group expenses · VND</p>
+        <h1 id="group-name">Da Lat weekend</h1>
+      </div>
+      <div class="actions">
+        <button class="button secondary" id="group-settings" type="button">Manage group</button>
+        <button class="button primary" id="new-expense" type="button">+ Add expense</button>
+      </div>
+    </header>
+    <div class="summary" aria-label="Overview">
+      <div><span>Total spent</span><strong id="total">—</strong></div>
+      <div><span>Expenses</span><strong id="expense-count">—</strong></div>
+      <div><span>Group members</span><strong id="member-count">—</strong></div>
+    </div>
+    <div class="workspace">
+      <section class="panel expenses" aria-labelledby="expenses-title">
+        <div class="panel-head"><h2 id="expenses-title">Expenses</h2><button type="button" class="text-button" id="download">Export backup ↓</button></div>
+        <div id="expense-list"></div>
+      </section>
+      <section class="panel settlement" aria-labelledby="settlement-title">
+        <div class="panel-head"><h2 id="settlement-title">Suggested payments</h2></div>
+        <div id="payments" class="payments"></div>
+        <div id="balances" class="balances"></div>
+      </section>
+    </div>
+    <p class="footnote">Expense shares are rounded to whole đồng. Your data stays in this browser.</p>
+    <p id="notice" role="status" hidden></p>
+  </main>
+  <dialog id="expense-dialog" aria-labelledby="expense-dialog-title">
+    <div class="dialog-head"><h2 id="expense-dialog-title">Add expense</h2><button class="close-button" data-close type="button" aria-label="Close expense">×</button></div>
+    <form id="expense-form" class="dialog-body">
+      <label>Description<input name="title" type="text" maxlength="80" required placeholder="e.g. Dinner"></label>
+      <div class="pair">
+        <label>Amount (VND)<input name="amount" inputmode="numeric" type="text" maxlength="10" required placeholder="150000"></label>
+        <div><label for="payer">Paid by</label><select id="payer" name="payer" required></select></div>
+      </div>
+      <fieldset><legend>Split among</legend><div class="participants" id="participants"></div></fieldset>
+      <p class="form-message" id="expense-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="text-button danger" id="delete-expense" hidden>Delete expense</button>
+        <button type="submit" class="button primary">Save expense</button>
+      </div>
+      <div id="delete-confirm" class="confirmation" hidden>
+        <p>Remove this expense?</p>
+        <button type="button" class="button secondary" id="keep-expense">Keep expense</button>
+        <button type="button" class="button danger-button" id="confirm-delete">Remove expense</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="group-dialog" aria-labelledby="group-dialog-title">
+    <div class="dialog-head"><h2 id="group-dialog-title">Manage group</h2><button class="close-button" data-close type="button" aria-label="Close group settings">×</button></div>
+    <div class="dialog-body">
+      <form class="compact-form" id="rename-form"><label>Group name<input name="title" required maxlength="70"></label><button class="button secondary" type="submit">Save name</button></form>
+      <form class="compact-form" id="member-form"><label>New member<input name="name" required maxlength="40" placeholder="e.g. Bao"></label><button class="button secondary" type="submit">Add member</button></form>
+      <ul class="member-list" id="member-list"></ul>
+      <div class="backup-actions">
+        <label for="import-file" class="button secondary file-label">Restore backup</label>
+        <input type="file" accept=".json,application/json" id="import-file" class="sr-only">
+        <button class="button secondary" type="button" id="fresh-group">Start empty</button>
+      </div>
+      <div class="confirmation" id="replace-confirm" hidden>
+        <p id="replace-copy"></p>
+        <button class="button secondary" type="button" id="keep-current">Keep current group</button>
+        <button class="button danger-button" type="button" id="replace-group">Replace group</button>
+      </div>
+      <p class="form-message" id="group-error" role="alert" hidden></p>
+    </div>
+  </dialog>
+  <noscript>Enable JavaScript to calculate balances.</noscript>
+</body>
+</html>
