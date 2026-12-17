@@ -2,21 +2,23 @@
 
 SplitLedger is a browser app for splitting group expenses in Vietnamese đồng. Add members, record who paid, select who shares each expense, and see suggested payments to settle balances.
 
-**JavaScript · Integer arithmetic · Local storage · JSON backup**
+[Open SplitLedger](https://phonghoccode2711.github.io/split-ledger/) · [Settlement algorithm](docs/ledger.js) · [Tests](tests/ledger.test.js)
 
-![SplitLedger sample trip with a group expense list, suggested payments and each member's balance](screenshots/ledger.png)
+[![SplitLedger sample trip with a group expense list, suggested payments and each member's balance](screenshots/ledger.png)](https://phonghoccode2711.github.io/split-ledger/)
 
-## Try it locally
+## Try a split
+
+1. Open the [demo](https://phonghoccode2711.github.io/split-ledger/). The first visit starts with a sample trip to Da Lat.
+2. Add an expense for **120,001 ₫**. Choose **Minh** as the payer and split it among three members. Their shares come to **40,001 ₫**, **40,000 ₫** and **40,000 ₫**.
+3. Check the suggested payments, then reload to see the saved group. Export a JSON backup and use **Manage group** to restore it.
+
+## Run locally
+
+Serve the files with Python 3, then open [127.0.0.1:8000](http://127.0.0.1:8000).
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
-
-Open [127.0.0.1:8000](http://127.0.0.1:8000). The first visit starts with a sample trip to Da Lat.
-
-1. Add an expense for **120,001 ₫**. Choose **Minh** as the payer and split it among three members.
-2. Check the balances and suggested payments, then reload to see the saved group.
-3. Export the JSON backup. In **Manage group**, restore a backup or start an empty group. Replacing a group requires confirmation.
 
 ## How settlement works
 
@@ -26,7 +28,7 @@ Each person’s balance is the amount they paid minus their share. The settlemen
 
 ## Data and scope
 
-The app stores one group in the current browser. It validates imported backups before offering to replace the saved group. A member can be removed once they have no expenses. It supports up to 12 members and 200 expenses and uses a single currency. Payments are suggestions to settle outside the application.
+The app stores one group in the current browser. It validates imported backups and asks for confirmation before replacing a group. A member can be removed once they have no expenses. It supports up to 12 members and 200 expenses and uses a single currency. Payments are suggestions to settle outside the application.
 
 ## Verify
 
