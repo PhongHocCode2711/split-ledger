@@ -43,12 +43,16 @@
         <div id="expense-list"></div>
       </section>
       <section class="panel settlement" aria-labelledby="settlement-title">
-        <div class="panel-head"><h2 id="settlement-title">Suggested payments</h2></div>
+        <div class="panel-head">
+          <h2 id="settlement-title">Suggested payments</h2>
+          <button id="compare" type="button" class="text-button" aria-haspopup="dialog">Compare plans</button>
+        </div>
+        <p id="plan-summary" class="plan-summary"></p>
         <div id="payments" class="payments"></div>
         <div id="balances" class="balances"></div>
       </section>
     </div>
-    <p class="footnote">Expense shares are rounded to whole đồng. Your data stays in this browser.</p>
+    <p class="footnote">Shares add up to the exact bill in whole đồng. Your data stays in this browser.</p>
     <p id="notice" role="status" hidden></p>
   </main>
   <dialog id="expense-dialog" aria-labelledby="expense-dialog-title">
@@ -59,7 +63,11 @@
         <label>Amount (VND)<input name="amount" inputmode="numeric" type="text" maxlength="10" required placeholder="150000"></label>
         <div><label for="payer">Paid by</label><select id="payer" name="payer" required></select></div>
       </div>
-      <fieldset><legend>Split among</legend><div class="participants" id="participants"></div></fieldset>
+      <fieldset>
+        <legend>Split among</legend>
+        <div class="participants" id="participants"></div>
+        <p id="split-note" class="split-note" role="status"></p>
+      </fieldset>
       <p class="form-message" id="expense-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="text-button danger" id="delete-expense" hidden>Delete expense</button>
@@ -71,6 +79,27 @@
         <button type="button" class="button danger-button" id="confirm-delete">Remove expense</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="compare-dialog" aria-labelledby="compare-title">
+    <div class="dialog-head">
+      <h2 id="compare-title">Compare payment plans</h2>
+      <button type="button" class="close-button" data-close aria-label="Close comparison">×</button>
+    </div>
+    <div class="dialog-body">
+      <div class="plan-switch" role="group" aria-label="Choose balances">
+        <button type="button" id="own-plan" aria-pressed="true">Your group</button>
+        <button type="button" id="example-plan" aria-pressed="false">Five-person example</button>
+      </div>
+      <div aria-live="polite">
+        <p id="comparison-summary"></p>
+        <div class="comparison">
+          <section><h3>Largest first</h3><div id="greedy-plan"></div></section>
+          <section><h3>Fewest transfers</h3><div id="optimal-plan"></div></section>
+        </div>
+      </div>
+      <p class="plan-explanation">Both plans settle the same balances. The first pairs the largest debts and credits in order. The second finds the most independent groups whose balances cancel out.</p>
+      <p class="plan-explanation">This is a preview. It never changes your group or sends money.</p>
+    </div>
   </dialog>
   <dialog id="group-dialog" aria-labelledby="group-dialog-title">
     <div class="dialog-head"><h2 id="group-dialog-title">Manage group</h2><button class="close-button" data-close type="button" aria-label="Close group settings">×</button></div>

@@ -1,4 +1,4 @@
-import { calculateLedger, demoLedger, limits, parseAmount, validateLedger } from "./ledger.js";
+import { calculateLedger, comparisonExample, demoLedger, limits, parseAmount, splitShares, validateLedger } from "./ledger.js";
 
 const $ = selector => document.querySelector(selector);
 const key = "split-ledger-v1";
@@ -48,6 +48,42 @@ function commit(next) {
   render();
 }
 
+function renderPayments(container, transfers, names, emptyText) {
+  container.replaceChildren();
+  if (!transfers.length) container.append(element("p", emptyText, "empty"));
+  for (const { from, to, amount } of transfers) {
+    const row = element("div", undefined, "payment");
+    row.append(element("p", names.get(from) + " → " + names.get(to)), element("strong", format(amount)));
+    container.append(row);
+  }
+}
+
+function transferCount(count) {
+  return count + (count === 1 ? " transfer" : " transfers");
+}
+
+function comparePlans(example) {
+  const group = example ? comparisonExample() : ledger;
+  const { greedy, transfers, people } = calculateLedger(group);
+  const names = new Map(people.map(person => [person.id, person.name]));
+  const saved = greedy.length - transfers.length;
+  $("#own-plan").setAttribute("aria-pressed", String(!example));
+  $("#example-plan").setAttribute("aria-pressed", String(example));
+  $("#comparison-summary").textContent = group.title + " · " + (saved
+    ? transferCount(greedy.length) + " → " + transferCount(transfers.length) + ". Save " + transferCount(saved) + "."
+    : !greedy.length ? "No payments needed." : "Both plans use the minimum of " + transferCount(greedy.length) + ".");
+  renderPayments($("#greedy-plan"), greedy, names, "Already settled");
+  renderPayments($("#optimal-plan"), transfers, names, "Already settled");
+}
+
+function openComparison(example) {
+  comparePlans(example);
+  $("#compare-dialog").showModal();
+}
+$("#compare").addEventListener("click", () => openComparison(false));
+$("#own-plan").addEventListener("click", () => comparePlans(false));
+$("#example-plan").addEventListener("click", () => comparePlans(true));
+
 function render() {
   const result = calculateLedger(ledger);
   const names = new Map(ledger.members.map(person => [person.id, person.name]));
@@ -75,15 +111,11 @@ function render() {
     expenseList.append(row);
   }
 
-  const payments = $("#payments");
-  payments.replaceChildren();
-  if (!result.transfers.length)
-    payments.append(element("p", ledger.expenses.length ? "Everyone is settled." : "Payments appear after adding expenses.", "empty"));
-  for (const transfer of result.transfers) {
-    const row = element("div", undefined, "payment");
-    row.append(element("p", names.get(transfer.from) + " → " + names.get(transfer.to)), element("strong", format(transfer.amount)));
-    payments.append(row);
-  }
+  const saved = result.greedy.length - result.transfers.length;
+  message("#plan-summary", result.transfers.length ? "Minimum of " + transferCount(result.transfers.length)
+    + (saved ? " · Save " + transferCount(saved) + " vs. largest first" : "") : "");
+  renderPayments($("#payments"), result.transfers, names,
+    ledger.expenses.length ? "Everyone is settled." : "Payments appear after adding expenses.");
 
   const balances = $("#balances");
   balances.hidden = !result.people.length;
@@ -100,6 +132,28 @@ function render() {
   }
   if (groupDialog.open) updatePeople();
 }
+
+function previewShares() {
+  const inputs = [...$("#participants").querySelectorAll("input")];
+  const selected = inputs.filter(input => input.checked).map(input => input.value);
+  let note = "Enter a whole VND amount to preview each share.";
+  let shares = new Map();
+  if (!selected.length) note = "Choose at least one participant.";
+  else {
+    try {
+      const amount = parseAmount(expenseForm.elements.amount.value);
+      shares = new Map(splitShares(amount, selected).map(({ id, share }) => [id, share]));
+      const extra = amount % selected.length;
+      note = "Total " + format(amount) + (extra ? " · " + extra + (extra === 1 ? " person pays" : " people pay") + " 1 ₫ extra in group order." : " · Equal shares.");
+    } catch { /* Leave the preview empty until the amount is valid. */ }
+  }
+  for (const input of inputs)
+    input.parentElement.querySelector(".person-share").textContent = shares.has(input.value) ? format(shares.get(input.value)) : "";
+  $("#split-note").textContent = note;
+}
+
+expenseForm.elements.amount.addEventListener("input", previewShares);
+$("#participants").addEventListener("change", previewShares);
 
 function editExpense(expense = null) {
   editing = expense;
@@ -124,9 +178,10 @@ function editExpense(expense = null) {
     checked.name = "participant";
     checked.value = person.id;
     checked.checked = selected.has(person.id);
-    label.append(checked, person.name);
+    label.append(checked, element("span", person.name), element("strong", "", "person-share"));
     participants.append(label);
   }
+  previewShares();
   expenseDialog.showModal();
 }
 
@@ -256,3 +311,4 @@ $("#download").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 render();
+if (location.hash === "#five-friends") openComparison(true);

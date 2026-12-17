@@ -53,6 +53,15 @@ export function validateLedger(value) {
   return { version: 1, title, members, expenses };
 }
 
+// The caller provides unique participants in group order, as in validateLedger.
+export function splitShares(amount, participants) {
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > limits.amount || !participants.length)
+    throw new Error("Enter a valid amount and select at least one person.");
+  const base = Math.floor(amount / participants.length);
+  const remainder = amount % participants.length;
+  return participants.map((id, index) => ({ id, share: base + Number(index < remainder) }));
+}
+
 export function calculateLedger(value) {
   const ledger = validateLedger(value);
   const balances = new Map(ledger.members.map(member => [member.id, { ...member, paid: 0, share: 0, balance: 0 }]));
@@ -60,14 +69,57 @@ export function calculateLedger(value) {
   for (const expense of ledger.expenses) {
     total += expense.amount;
     balances.get(expense.payerId).paid += expense.amount;
-    const base = Math.floor(expense.amount / expense.participants.length);
-    const remainder = expense.amount % expense.participants.length;
-    for (const [index, person] of expense.participants.entries())
-      balances.get(person).share += base + Number(index < remainder);
+    for (const { id, share } of splitShares(expense.amount, expense.participants))
+      balances.get(id).share += share;
   }
   const people = [...balances.values()];
   for (const person of people) person.balance = person.paid - person.share;
 
+  const active = people.filter(person => person.balance !== 0);
+  const greedy = settleGroup(active);
+  const debtCount = active.filter(person => person.balance < 0).length;
+  const lowerBound = Math.max(debtCount, active.length - debtCount);
+  // Keep the existing order when the greedy plan already reaches the lower bound.
+  const candidate = greedy.length === lowerBound ? greedy : zeroSumGroups(active).flatMap(settleGroup);
+  const transfers = candidate.length < greedy.length ? candidate : greedy;
+  return { total, people, transfers, greedy };
+}
+
+// A group of k people with net balance zero needs at most k - 1 transfers.
+// Conversely, each connected component of any valid plan must sum to zero.
+// Maximize the number of components by ordering people so as many prefixes
+// as possible sum to zero. Each pair of successive cuts defines one group.
+function zeroSumGroups(people) {
+  const size = 1 << people.length; // At most 2^12 after validation.
+  const sums = new Float64Array(size); // Balances can exceed 32-bit integers.
+  const cuts = new Uint8Array(size);
+  const last = new Uint8Array(size);
+  for (let mask = 1; mask < size; mask++) {
+    const first = mask & -mask;
+    sums[mask] = sums[mask ^ first] + people[31 - Math.clz32(first)].balance;
+    let best = -1;
+    for (let bits = mask; bits; bits &= bits - 1) {
+      const bit = bits & -bits;
+      const previous = cuts[mask ^ bit];
+      if (previous > best) {
+        best = previous;
+        last[mask] = 31 - Math.clz32(bit);
+      }
+    }
+    cuts[mask] = best + Number(sums[mask] === 0);
+  }
+  const groups = [];
+  let mask = size - 1;
+  while (mask) {
+    if (sums[mask] === 0) groups.push([]);
+    const index = last[mask];
+    groups.at(-1).push(people[index]);
+    mask ^= 1 << index;
+  }
+  return groups;
+}
+
+function settleGroup(people) {
   const debtors = people.filter(person => person.balance < 0)
     .map(person => ({ id: person.id, remaining: -person.balance }))
     .sort((a, b) => b.remaining - a.remaining);
@@ -88,7 +140,19 @@ export function calculateLedger(value) {
     if (!from.remaining) debtor++;
     if (!to.remaining) creditor++;
   }
-  return { total, people, transfers };
+  return transfers;
+}
+
+export function comparisonExample() {
+  return {
+    version: 1, title: "Five friends",
+    members: ["An", "Bao", "Chi", "Dung", "Ha"].map(name => ({ id: name, name })),
+    expenses: [
+      { id: "1", title: "Lunch", amount: 70000, payerId: "Dung", participants: ["Bao"] },
+      { id: "2", title: "Museum", amount: 50000, payerId: "Dung", participants: ["Chi"] },
+      { id: "3", title: "Train", amount: 80000, payerId: "Ha", participants: ["An"] }
+    ]
+  };
 }
 
 export function demoLedger() {
