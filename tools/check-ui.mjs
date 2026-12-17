@@ -33,6 +33,7 @@ try {
     page.on("response", res => { if (res.status() >= 400) errors.push(res.url()); });
     await page.goto(url);
     await exercise(page);
+    await checkBackup(page);
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.close();
@@ -70,6 +71,14 @@ async function exercise(page) {
   assert.equal(await text("#total"), original);
   await page.click("#new-expense");
   await page.fill('[name="title"]', "Trip");
+  // The ten-digit prefix is valid, but the full typed amount must not be saved.
+  const amount = page.locator('[name="amount"]');
+  await amount.pressSequentially("10000000000");
+  await page.click("#expense-form [type=submit]");
+  assert.equal(await amount.inputValue(), "10000000000");
+  assert.ok(await page.isVisible("#expense-error"));
+  assert.match(await text("#expense-error"), /1,000,000,000/);
+  assert.equal(await text("#total"), original);
   await page.fill('[name="amount"]', "120001");
   await page.locator("#participants [value=vy]").uncheck();
   await checkDialog();
@@ -97,4 +106,43 @@ async function exercise(page) {
   assert.match(await text("#comparison-summary"), /Save 1 transfer/);
   await page.getByRole("button", { name: "Close comparison" }).click();
   assert.equal(clean(await text("#total")), "0₫");
+}
+
+async function checkBackup(page) {
+  const members = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i).padStart(60, "m"), name: String(i).padStart(40, "\u1ebf")
+  }));
+  const participants = members.map(person => person.id);
+  const expenses = Array.from({ length: 200 }, (_, i) => ({
+    id: String(i).padStart(60, "e"), title: "\u1ebf".repeat(80), amount: 1_000_000_000,
+    payerId: participants[i % members.length], participants
+  }));
+  const ledger = { version: 1, title: "Full group", members, expenses };
+  const upload = buffer => page.setInputFiles("#import-file", {
+    name: "backup.json", mimeType: "application/json", buffer
+  });
+  const compact = Buffer.from(JSON.stringify(ledger));
+  assert.ok(compact.length < 256 * 1024);
+  await page.click("#group-settings");
+  await upload(compact);
+  await page.click("#replace-group");
+  const download = page.waitForEvent("download");
+  await page.click("#download");
+  const exported = await readFile(await (await download).path());
+  assert.ok(exported.length > 256 * 1024);
+  assert.deepEqual(JSON.parse(exported), ledger);
+
+  await page.click("#group-settings");
+  await page.click("#fresh-group");
+  await page.click("#replace-group");
+  await page.click("#group-settings");
+  await upload(Buffer.concat([compact, Buffer.alloc(2 * 1024 * 1024, 32)]));
+  await page.waitForSelector("#group-error");
+  assert.match(await page.innerText("#group-error"), /2 MiB/);
+  assert.ok(await page.isHidden("#replace-confirm"));
+  await upload(exported);
+  await page.click("#replace-group");
+  await page.reload();
+  assert.equal(await page.innerText("#expense-count"), "200");
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("split-ledger-v1"))), ledger);
 }

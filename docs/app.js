@@ -286,7 +286,9 @@ $("#import-file").addEventListener("change", async event => {
   $("#replace-confirm").hidden = true;
   replacement = null;
   try {
-    if (file.size > 256 * 1024) throw new Error("Choose a backup up to 256 KiB.");
+    // v1 has at most 185,270 text code units (including repeated IDs).
+    // Even at six bytes per JSON escape, 2 MiB leaves room for formatting.
+    if (file.size > 2 * 1024 * 1024) throw new Error("Choose a backup up to 2 MiB.");
     const imported = validateLedger(JSON.parse(await file.text()));
     if (groupDialog.open)
       stageReplacement(imported, "Restore “" + imported.title + "” with " + imported.expenses.length + " expenses?");
